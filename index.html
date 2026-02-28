@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>フロアマップ問題作成ツール</title>
+<style>
+    :root {
+        --primary-color: #4a5568;
+        --bg-color: #edf2f7;
+        --panel-bg: #ffffff;
+        --border-color: #cbd5e0;
+        --font-family: "BIZ UDPGothic", "BIZ UDMincho", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    }
+
+    body {
+        font-family: var(--font-family);
+        background-color: var(--bg-color);
+        color: #333;
+        margin: 0;
+        padding: 0;
+        line-height: 1.6;
+    }
+
+    .app-container {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+    }
+
+    @media (min-width: 768px) {
+        .app-container {
+            flex-direction: row;
+        }
+    }
+
+    /* サイドバー（設定エリア） */
+    .sidebar {
+        width: 100%;
+        background-color: var(--panel-bg);
+        padding: 20px;
+        box-sizing: border-box;
+        border-right: 1px solid var(--border-color);
+        box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+    }
+
+    @media (min-width: 768px) {
+        .sidebar {
+            width: 320px;
+            height: 100vh;
+            position: sticky;
+            top: 0;
+            overflow-y: auto;
+        }
+    }
+
+    .sidebar h2 {
+        font-size: 1.2rem;
+        margin-top: 0;
+        margin-bottom: 20px;
+        color: var(--primary-color);
+        border-bottom: 2px solid var(--border-color);
+        padding-bottom: 10px;
+    }
+
+    .form-group {
+        margin-bottom: 20px;
+    }
+
+    .form-group label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 8px;
+        font-size: 0.9rem;
+    }
+
+    .form-control {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        box-sizing: border-box;
+        font-family: inherit;
+    }
+
+    textarea.form-control {
+        resize: vertical;
+        min-height: 100px;
+    }
+
+    .btn {
+        display: block;
+        width: 100%;
+        padding: 10px;
+        background-color: var(--primary-color);
+        color: white;
+        border: none;
+        border-radius: 4px;
+        font-size: 1rem;
+        cursor: pointer;
+        margin-bottom: 10px;
+        transition: background-color 0.2s;
+    }
+
+    .btn:hover {
+        background-color: #2d3748;
+    }
+
+    .btn-outline {
+        background-color: transparent;
+        color: var(--primary-color);
+        border: 1px solid var(--primary-color);
+    }
+
+    .btn-outline:hover {
+        background-color: #f7fafc;
+    }
+
+    /* メインコンテンツ（プレビューエリア） */
+    .main-content {
+        flex: 1;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+        overflow-y: auto;
+    }
+
+    .print-paper {
+        background-color: white;
+        width: 100%;
+        max-width: 800px;
+        min-height: 1131px; /* A4比率近似 */
+        padding: 40px;
+        box-sizing: border-box;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        position: relative;
+    }
+
+    /* プリント内のレイアウト */
+    .print-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2px solid #000;
+        padding-bottom: 10px;
+        margin-bottom: 20px;
+    }
+
+    .print-title {
+        font-size: 1.8rem;
+        margin: 0;
+        font-weight: bold;
+    }
+
+    .print-namebox {
+        font-size: 1.2rem;
+    }
+
+    .map-container {
+        width: 100%;
+        height: 350px;
+        border: 2px solid #000;
+        margin-bottom: 30px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+        background-color: #fafafa;
+    }
+
+    .map-container img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+
+    .map-placeholder {
+        color: #999;
+        font-style: italic;
+    }
+
+    .questions-container {
+        font-size: 1.2rem;
+        line-height: 2.2;
+    }
+
+    .questions-container ol {
+        margin: 0;
+        padding-left: 1.5em;
+    }
+
+    .questions-container li {
+        margin-bottom: 15px;
+    }
+
+    .answer-box {
+        display: inline-block;
+        margin-left: 10px;
+        white-space: nowrap;
+    }
+
+    /* ルビの調整 */
+    ruby {
+        ruby-align: center;
+    }
+    rt {
+        font-size: 0.5em;
+        color: #333;
+    }
+
+    /* トーストメッセージ */
+    #toast {
+        visibility: hidden;
+        min-width: 250px;
+        background-color: #333;
+        color: #fff;
+        text-align: center;
+        border-radius: 4px;
+        padding: 12px;
+        position: fixed;
+        z-index: 1000;
+        left: 50%;
+        bottom: 30px;
+        transform: translateX(-50%);
+        opacity: 0;
+        transition: opacity 0.3s, visibility 0.3s;
+    }
+
+    #toast.show {
+        visibility: visible;
+        opacity: 1;
+    }
+
+    /* 印刷時のスタイル */
+    @media print {
+        @page {
+            size: A4 portrait;
+            margin: 15mm;
+        }
+
+        body {
+            background-color: transparent;
+            -webkit-print-color-adjust: exact;
+            color-adjust: exact;
+        }
+
+        .no-print {
+            display: none !important;
+        }
+
+        .main-content {
+            padding: 0;
+            display: block;
+            overflow: visible;
+        }
+
+        .print-paper {
+            width: 100%;
+            max-width: none;
+            min-height: 0;
+            padding: 0;
+            box-shadow: none;
+            border: none;
+        }
+        
+        /* 印刷時は要素をグレースケールに */
+        .print-paper {
+            filter: grayscale(100%);
+        }
+
+        /* 編集枠の非表示化 */
+        [contenteditable="true"] {
+            outline: none;
+        }
+    }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- 設定サイドバー -->
+    <aside class="sidebar no-print">
+        <h2>プリント設定</h2>
+        
+        <div class="form-group">
+            <label for="image-upload">1. フロアマップ画像</label>
+            <input type="file" id="image-upload" class="form-control" accept="image/*">
+            <small style="color:#666; font-size:0.8rem;">※アップロードした画像が右側に表示されます。</small>
+        </div>
+
+        <div class="form-group">
+            <label for="shop-list">2. マップの店名リスト（カンマ区切り）</label>
+            <textarea id="shop-list" class="form-control" placeholder="お肉, ラーメン, カレー...">お肉, ラーメン, カレー, 焼肉, 中華, うどん, そば, サラダ, サンドイッチ, パン, コーヒー, ケーキ, おかし, てんぷら, コロッケ, お弁当, おそうざい, 野菜, くだもの</textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="question-count">3. 問題数</label>
+            <select id="question-count" class="form-control">
+                <option value="3">3問</option>
+                <option value="5" selected>5問</option>
+                <option value="7">7問</option>
+                <option value="10">10問</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="difficulty">4. 難易度</label>
+            <select id="difficulty" class="form-control">
+                <option value="easy">初級（隣、向かい）</option>
+                <option value="normal" selected>中級（間、方角を含む）</option>
+                <option value="hard">上級（複数の条件）</option>
+            </select>
+        </div>
+
+        <button class="btn" onclick="generateQuestions()">問題を自動生成する</button>
+        <hr style="border:none; border-top:1px solid #cbd5e0; margin: 20px 0;">
+        <button class="btn btn-outline" onclick="window.print()">このまま印刷する</button>
+        <button class="btn btn-outline" onclick="copyHTML()">HTMLをコピーする</button>
+        
+        <div style="margin-top:20px; font-size:0.85rem; color:#666;">
+            ※右側のプリントエリアは直接クリックして文字を修正・編集できます。
+        </div>
+    </aside>
+
+    <!-- プリントプレビューエリア -->
+    <main class="main-content">
+        <div class="print-paper" id="print-area">
+            <header class="print-header">
+                <h1 class="print-title" contenteditable="true">
+                    フロアマップ<ruby>問題<rt>もんだい</rt></ruby>
+                </h1>
+                <div class="print-namebox" contenteditable="true">
+                    <ruby>名前<rt>なまえ</rt></ruby>（　　　　　　　　　　　　）
+                </div>
+            </header>
+
+            <div class="map-container">
+                <img id="map-preview" src="" alt="" style="display: none;">
+                <div id="map-placeholder" class="map-placeholder">
+                    ここにマップ画像が表示されます。<br>左側のメニューからアップロードしてください。
+                </div>
+            </div>
+
+            <div class="questions-container" contenteditable="true">
+                <ol id="questions-list">
+                    <li>ここに<ruby>問題<rt>もんだい</rt></ruby>が<ruby>自動的<rt>じどうてき</rt></ruby>に<ruby>作<rt>つく</rt></ruby>られます。<span class="answer-box">（　　　　　　　　　）</span></li>
+                </ol>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- トーストメッセージ -->
+<div id="toast">メッセージ</div>
+
+<script>
+    // 1. 画像アップロード処理
+    const imageUpload = document.getElementById('image-upload');
+    const mapPreview = document.getElementById('map-preview');
+    const mapPlaceholder = document.getElementById('map-placeholder');
+
+    imageUpload.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                mapPreview.src = event.target.result;
+                mapPreview.style.display = 'block';
+                mapPlaceholder.style.display = 'none';
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+
+    // 2. 問題生成テンプレート（ふりがな付き）
+    const templates = {
+        easy: [
+            "{A}の<ruby>隣<rt>となり</rt></ruby>にあるお<ruby>店<rt>みせ</rt></ruby>はなんですか。",
+            "{A}の<ruby>向<rt>む</rt></ruby>かいにあるお<ruby>店<rt>みせ</rt></ruby>はなんですか。",
+            "{A}の<ruby>前<rt>まえ</rt></ruby>にあるお<ruby>店<rt>みせ</rt></ruby>はなんですか。"
+        ],
+        normal: [
+            "{A}と{B}の<ruby>間<rt>あいだ</rt></ruby>にあるお<ruby>店<rt>みせ</rt></ruby>はなんですか。",
+            "<ruby>北側<rt>きたがわ</rt></ruby>にある{A}の<ruby>向<rt>む</rt></ruby>かいのお<ruby>店<rt>みせ</rt></ruby>はなんですか。",
+            "<ruby>南側<rt>みなみがわ</rt></ruby>にある{A}の<ruby>隣<rt>となり</rt></ruby>のお<ruby>店<rt>みせ</rt></ruby>はなんですか。",
+            "<ruby>東側<rt>ひがしがわ</rt></ruby>にある{A}の<ruby>隣<rt>となり</rt></ruby>のお<ruby>店<rt>みせ</rt></ruby>はなんですか。",
+            "<ruby>西側<rt>にしがわ</rt></ruby>にある{A}の<ruby>向<rt>む</rt></ruby>かいのお<ruby>店<rt>みせ</rt></ruby>はなんですか。"
+        ],
+        hard: [
+            "{A}の<ruby>隣<rt>となり</rt></ruby>で、{B}の<ruby>向<rt>む</rt></ruby>かいにあるお<ruby>店<rt>みせ</rt></ruby>はなんですか。",
+            "<ruby>北側<rt>きたがわ</rt></ruby>にある{A}と、<ruby>南側<rt>みなみがわ</rt></ruby>にある{B}の<ruby>間<rt>あいだ</rt></ruby>にあるお<ruby>店<rt>みせ</rt></ruby>はなんですか。",
+            "{A}から<ruby>見<rt>み</rt></ruby>て<ruby>右<rt>みぎ</rt></ruby>にあり、{B}から<ruby>見<rt>み</rt></ruby>て<ruby>左<rt>ひだり</rt></ruby>にあるお<ruby>店<rt>みせ</rt></ruby>はなんですか。",
+            "{A}の<ruby>隣<rt>となり</rt></ruby>のお<ruby>店<rt>みせ</rt></ruby>の、さらに<ruby>隣<rt>となり</rt></ruby>にあるお<ruby>店<rt>みせ</rt></ruby>はなんですか。"
+        ]
+    };
+
+    // ランダムな要素を取得（重複なし）
+    function getRandomElements(arr, num) {
+        const shuffled = [...arr].sort(() => 0.5 - Math.random());
+        return shuffled.slice(0, num);
+    }
+
+    // 問題を生成するメイン関数
+    function generateQuestions() {
+        const rawText = document.getElementById('shop-list').value;
+        // カンマ区切りで配列化し、空白除去、空文字フィルタリング
+        const shops = rawText.split(',')
+                             .map(s => s.trim())
+                             .filter(s => s.length > 0);
+
+        if (shops.length < 2) {
+            showToast("店名を2つ以上入力してください。");
+            return;
+        }
+
+        const count = parseInt(document.getElementById('question-count').value, 10);
+        const difficulty = document.getElementById('difficulty').value;
+        const questionsList = document.getElementById('questions-list');
+        
+        // テンプレートリストの結合（中級は初級＋中級、上級はすべて）
+        let availableTemplates = [];
+        if (difficulty === 'easy') {
+            availableTemplates = templates.easy;
+        } else if (difficulty === 'normal') {
+            availableTemplates = [...templates.easy, ...templates.normal];
+        } else {
+            availableTemplates = [...templates.normal, ...templates.hard];
+        }
+
+        questionsList.innerHTML = ''; // リストをクリア
+
+        for (let i = 0; i < count; i++) {
+            // ランダムにテンプレートを選択
+            const template = availableTemplates[Math.floor(Math.random() * availableTemplates.length)];
+            
+            // テンプレート内に必要な店名の数を確認（{A}, {B}など）
+            const requiresB = template.includes("{B}");
+            const selectedShops = getRandomElements(shops, requiresB ? 2 : 1);
+
+            // 置換処理
+            let questionText = template.replace("{A}", `<strong>${selectedShops[0]}</strong>`);
+            if (requiresB && selectedShops.length > 1) {
+                questionText = questionText.replace("{B}", `<strong>${selectedShops[1]}</strong>`);
+            } else if (requiresB) {
+                // 店名が足りない場合のフェイルセーフ
+                questionText = questionText.replace("{B}", `<strong>${selectedShops[0]}</strong>`); 
+            }
+
+            // HTML要素作成
+            const li = document.createElement('li');
+            li.innerHTML = `${questionText} <span class="answer-box">（　　　　　　　　　）</span>`;
+            questionsList.appendChild(li);
+        }
+        
+        showToast("問題を生成しました！右側のプレビューで微調整できます。");
+    }
+
+    // 3. HTMLコピー機能
+    function copyHTML() {
+        const printArea = document.getElementById('print-area');
+        
+        // 元のHTMLをクローンして、一時的にcontenteditableを削除
+        const clone = printArea.cloneNode(true);
+        clone.querySelectorAll('[contenteditable="true"]').forEach(el => {
+            el.removeAttribute('contenteditable');
+        });
+
+        const printHtml = clone.outerHTML;
+        const fullHtml = `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>フロアマップ問題</title>
+<style>
+    body {
+        font-family: "BIZ UDPGothic", "BIZ UDMincho", "Noto Sans JP", sans-serif;
+        color: #000;
+        background: #fff;
+        line-height: 1.6;
+    }
+    .print-paper {
+        width: 100%;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 20px;
+        filter: grayscale(100%);
+    }
+    .print-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2px solid #000;
+        padding-bottom: 10px;
+        margin-bottom: 20px;
+    }
+    .print-title { font-size: 1.8rem; margin: 0; font-weight: bold; }
+    .print-namebox { font-size: 1.2rem; }
+    .map-container {
+        width: 100%; height: 350px; border: 2px solid #000; margin-bottom: 30px;
+        display: flex; justify-content: center; align-items: center; overflow: hidden;
+    }
+    .map-container img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .questions-container { font-size: 1.2rem; line-height: 2.2; }
+    .questions-container ol { margin: 0; padding-left: 1.5em; }
+    .questions-container li { margin-bottom: 15px; }
+    .answer-box { display: inline-block; margin-left: 10px; white-space: nowrap; }
+    ruby { ruby-align: center; }
+    rt { font-size: 0.5em; color: #333; }
+    @media print {
+        @page { size: A4 portrait; margin: 15mm; }
+        .print-paper { max-width: none; padding: 0; }
+    }
+</style>
+</head>
+<body>
+${printHtml}
+</body>
+</html>`;
+
+        // クリップボードにコピー
+        const textarea = document.createElement('textarea');
+        textarea.value = fullHtml;
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+            document.execCommand('copy');
+            showToast('プリント用のHTMLをクリップボードにコピーしました。');
+        } catch (err) {
+            showToast('コピーに失敗しました。');
+        }
+        document.body.removeChild(textarea);
+    }
+
+    // トースト表示機能
+    function showToast(message) {
+        const toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.className = "show";
+        setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 3000);
+    }
+
+    // 初期化時に1回ダミー問題を生成しておく
+    window.onload = () => {
+        generateQuestions();
+    };
+</script>
+
+</body>
+</html>
